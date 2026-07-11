@@ -1,6 +1,6 @@
 package com.nexora.taskpulseai.model;
 
-public enum Role {
+public enum UserRole {
     ADMIN,
     PROJECT_MANAGER,
     TEAM_LEAD,
