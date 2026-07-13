@@ -38,4 +38,5 @@ public class Project {
 
     @Enumerated(EnumType.STRING)
     private ProjectPriority priority;
+
 }

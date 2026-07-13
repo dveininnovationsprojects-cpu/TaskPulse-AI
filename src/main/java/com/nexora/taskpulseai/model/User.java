@@ -45,9 +45,19 @@ public class User implements UserDetails {
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    @PostLoad
+    private void postLoad() {
+        if (this.role == null) {
+            this.role = UserRole.DEVELOPER; // Assign a default if loaded as null from DB
+        }
+    }
+
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + role.name()));
+        // Ensure role is never null when constructing authorities
+        // If for any reason 'role' is null (e.g., data inconsistency), default to DEVELOPER
+        UserRole actualRole = (this.role != null) ? this.role : UserRole.DEVELOPER;
+        return Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + actualRole.name()));
     }
 
     @Override
