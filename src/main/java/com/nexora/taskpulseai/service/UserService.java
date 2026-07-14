@@ -4,6 +4,7 @@ import com.nexora.taskpulseai.dto.UserUpdateRequest;
 import com.nexora.taskpulseai.exception.BadRequestException;
 import com.nexora.taskpulseai.exception.ResourceNotFoundException;
 import com.nexora.taskpulseai.model.User;
+import com.nexora.taskpulseai.model.UserStatus;
 import com.nexora.taskpulseai.repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -54,6 +55,14 @@ public class UserService {
         }
 
         return userRepository.save(existingUser);
+    }
+
+    @Transactional
+    public User activateUser(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + userId));
+        user.setStatus(UserStatus.ACTIVE);
+        return userRepository.save(user);
     }
 
     public void deleteUser(Long id) {

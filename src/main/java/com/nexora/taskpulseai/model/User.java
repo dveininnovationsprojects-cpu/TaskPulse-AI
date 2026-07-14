@@ -40,7 +40,7 @@ public class User implements UserDetails {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private UserStatus status = UserStatus.ACTIVE;
+    private UserStatus status = UserStatus.PENDING; // Default to PENDING for new registrations
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
@@ -50,12 +50,11 @@ public class User implements UserDetails {
         if (this.role == null) {
             this.role = UserRole.DEVELOPER; // Assign a default if loaded as null from DB
         }
+        // No change to status here, as PENDING is the new default for new users
     }
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        // Ensure role is never null when constructing authorities
-        // If for any reason 'role' is null (e.g., data inconsistency), default to DEVELOPER
         UserRole actualRole = (this.role != null) ? this.role : UserRole.DEVELOPER;
         return Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + actualRole.name()));
     }
@@ -82,6 +81,6 @@ public class User implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return status == UserStatus.ACTIVE;
+        return status == UserStatus.ACTIVE; // Only active users can log in
     }
 }
