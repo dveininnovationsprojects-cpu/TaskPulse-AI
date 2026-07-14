@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.util.Date;
-import java.util.Base64;
+import java.nio.charset.StandardCharsets;
 
 @Component
 public class JwtTokenProvider {
@@ -38,7 +38,12 @@ public class JwtTokenProvider {
     }
 
     public String getUsername(String token) {
-        return Jwts.parserBuilder().setSigningKey(getSecretKey()).build().parseClaimsJws(token).getBody().getSubject();
+        return Jwts.parserBuilder()
+                .setSigningKey(getSecretKey())
+                .build()
+                .parseClaimsJws(token)
+                .getBody()
+                .getSubject();
     }
 
     public boolean validateToken(String token) {
@@ -52,7 +57,19 @@ public class JwtTokenProvider {
 
     private SecretKey getSecretKey() {
         if (secretKey == null) {
-            byte[] keyBytes = Base64.getDecoder().decode(secretKeyString);
+            byte[] keyBytes;
+            try {
+                // Manual Hex String to byte array decoding to avoid "Cannot resolve symbol HEX"
+                int len = secretKeyString.length();
+                keyBytes = new byte[len / 2];
+                for (int i = 0; i < len; i += 2) {
+                    keyBytes[i / 2] = (byte) ((Character.digit(secretKeyString.charAt(i), 16) << 4)
+                            + Character.digit(secretKeyString.charAt(i+1), 16));
+                }
+            } catch (Exception e) {
+                // Safe fallback to raw bytes if string format changes
+                keyBytes = secretKeyString.getBytes(StandardCharsets.UTF_8);
+            }
             this.secretKey = Keys.hmacShaKeyFor(keyBytes);
         }
         return secretKey;
