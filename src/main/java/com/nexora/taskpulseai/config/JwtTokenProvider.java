@@ -11,10 +11,14 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.util.Date;
-import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Component
 public class JwtTokenProvider {
+
+    private static final Logger logger = LoggerFactory.getLogger(JwtTokenProvider.class);
 
     @Value("${jwt.secret.key}")
     private String secretKeyString;
@@ -28,22 +32,23 @@ public class JwtTokenProvider {
         Date now = new Date();
         Date validity = new Date(now.getTime() + validityInMilliseconds);
 
-        return Jwts.builder()
+        logger.debug("Creating token for user: {}", user.getEmail());
+        logger.debug("User authorities: {}", user.getAuthorities());
+
+        String token = Jwts.builder()
                 .setSubject(user.getEmail())
                 .claim("roles", user.getAuthorities())
                 .setIssuedAt(now)
                 .setExpiration(validity)
                 .signWith(getSecretKey(), SignatureAlgorithm.HS256)
                 .compact();
+
+        logger.debug("Generated JWT token: {}", token);
+        return token;
     }
 
     public String getUsername(String token) {
-        return Jwts.parserBuilder()
-                .setSigningKey(getSecretKey())
-                .build()
-                .parseClaimsJws(token)
-                .getBody()
-                .getSubject();
+        return Jwts.parserBuilder().setSigningKey(getSecretKey()).build().parseClaimsJws(token).getBody().getSubject();
     }
 
     public boolean validateToken(String token) {
@@ -51,26 +56,21 @@ public class JwtTokenProvider {
             Jwts.parserBuilder().setSigningKey(getSecretKey()).build().parseClaimsJws(token);
             return true;
         } catch (Exception e) {
+            logger.error("JWT token validation failed: {}", e.getMessage());
             return false;
         }
     }
 
     private SecretKey getSecretKey() {
         if (secretKey == null) {
-            byte[] keyBytes;
             try {
-                // Manual Hex String to byte array decoding to avoid "Cannot resolve symbol HEX"
-                int len = secretKeyString.length();
-                keyBytes = new byte[len / 2];
-                for (int i = 0; i < len; i += 2) {
-                    keyBytes[i / 2] = (byte) ((Character.digit(secretKeyString.charAt(i), 16) << 4)
-                            + Character.digit(secretKeyString.charAt(i+1), 16));
-                }
-            } catch (Exception e) {
-                // Safe fallback to raw bytes if string format changes
-                keyBytes = secretKeyString.getBytes(StandardCharsets.UTF_8);
+                byte[] keyBytes = Base64.getDecoder().decode(secretKeyString);
+                this.secretKey = Keys.hmacShaKeyFor(keyBytes);
+                logger.debug("JWT Secret Key initialized successfully.");
+            } catch (IllegalArgumentException e) {
+                logger.error("Error decoding JWT secret key. Ensure it's a valid Base64 string: {}", e.getMessage());
+                throw new RuntimeException("Invalid JWT secret key configuration.", e);
             }
-            this.secretKey = Keys.hmacShaKeyFor(keyBytes);
         }
         return secretKey;
     }
