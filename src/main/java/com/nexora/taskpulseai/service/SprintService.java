@@ -21,21 +21,17 @@ public class SprintService {
 
     private final SprintRepository sprintRepository;
     private final ProjectRepository projectRepository;
-
     public SprintService(SprintRepository sprintRepository, ProjectRepository projectRepository) {
         this.sprintRepository = sprintRepository;
         this.projectRepository = projectRepository;
     }
-
     @Transactional
     public SprintResponse createSprint(SprintCreateRequest createRequest) {
         Project project = projectRepository.findById(createRequest.getProjectId())
                 .orElseThrow(() -> new ResourceNotFoundException("Project not found with ID: " + createRequest.getProjectId()));
-
         if (createRequest.getStartDate().isAfter(createRequest.getEndDate())) {
             throw new BadRequestException("Sprint start date cannot be after end date.");
         }
-
         Sprint sprint = new Sprint();
         sprint.setProject(project);
         sprint.setSprintName(createRequest.getSprintName());
@@ -44,28 +40,23 @@ public class SprintService {
         sprint.setGoal(createRequest.getGoal());
         sprint.setStatus(createRequest.getStatus());
         sprint.setCapacityHours(createRequest.getCapacityHours());
-
         Sprint savedSprint = sprintRepository.save(sprint);
         return SprintResponse.fromSprint(savedSprint);
     }
-
     public List<SprintResponse> getAllSprints() {
         return sprintRepository.findAll().stream()
                 .map(SprintResponse::fromSprint)
                 .collect(Collectors.toList());
     }
-
     public SprintResponse getSprintById(Long id) {
         Sprint sprint = sprintRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Sprint not found with ID: " + id));
         return SprintResponse.fromSprint(sprint);
     }
-
     @Transactional
     public SprintResponse updateSprint(Long id, SprintUpdateRequest updateRequest) {
         Sprint existingSprint = sprintRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Sprint not found with ID: " + id));
-
         if (updateRequest.getSprintName() != null) {
             existingSprint.setSprintName(updateRequest.getSprintName());
         }
@@ -82,8 +73,6 @@ public class SprintService {
         } else if (updateRequest.getEndDate() != null && existingSprint.getStartDate() != null && existingSprint.getStartDate().isAfter(updateRequest.getEndDate())) {
             throw new BadRequestException("Sprint start date cannot be after end date.");
         }
-
-
         if (updateRequest.getGoal() != null) {
             existingSprint.setGoal(updateRequest.getGoal());
         }
@@ -93,11 +82,9 @@ public class SprintService {
         if (updateRequest.getCapacityHours() != null) {
             existingSprint.setCapacityHours(updateRequest.getCapacityHours());
         }
-
         Sprint updatedSprint = sprintRepository.save(existingSprint);
         return SprintResponse.fromSprint(updatedSprint);
     }
-
     public void deleteSprint(Long id) {
         if (!sprintRepository.existsById(id)) {
             throw new ResourceNotFoundException("Sprint not found with ID: " + id);
