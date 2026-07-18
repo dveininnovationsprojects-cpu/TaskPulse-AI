@@ -95,9 +95,7 @@ public class EmployeeService {
         if (!employeeRepository.existsById(id)) {
             throw new ResourceNotFoundException("Employee not found with ID: " + id);
         }
-        // Optionally, deactivate the associated user when employee is deleted
-        // User user = employeeRepository.findById(id).get().getUser();
-        // userService.deactivateUser(user.getId());
+
         employeeRepository.deleteById(id);
     }
 }

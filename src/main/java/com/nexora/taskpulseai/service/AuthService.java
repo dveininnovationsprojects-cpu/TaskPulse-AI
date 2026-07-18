@@ -51,22 +51,19 @@ public class AuthService {
             logger.info("Authentication successful for user: {}", loginRequest.getEmail());
         } catch (Exception e) {
             logger.error("Authentication failed for user {}: {}", loginRequest.getEmail(), e.getMessage());
-            throw e; // Re-throw to be caught by GlobalExceptionHandler
+            throw e;
         }
 
 
         User user = (User) authentication.getPrincipal();
         logger.info("User principal obtained: ID={}, Email={}, Status={}", user.getId(), user.getEmail(), user.getStatus());
 
-        // Check user status for approval flow
+
         if (user.getStatus() == UserStatus.PENDING) {
             logger.warn("Login denied for pending user: {}", user.getEmail());
             throw new UserNotApprovedException("Access denied. User is pending admin approval.");
         }
-        // Also check if an employee profile exists for non-admin users
-        // Super Admin (admin@gmail.com) is an exception to this rule, as they don't need an employee profile to log in.
-        // We can identify the Super Admin by their email or ID if needed, but for now,
-        // if they are ACTIVE and ADMIN, they can log in.
+
         if (user.getRole() != UserRole.ADMIN && !employeeRepository.findByUser(user).isPresent()) {
             logger.warn("Login denied for user {} (non-admin) - no employee profile found.", user.getEmail());
             throw new UserNotApprovedException("Access denied. Employee profile not created by admin.");
@@ -90,7 +87,6 @@ public class AuthService {
         user.setEmail(registerRequest.getEmail());
         user.setPassword(passwordEncoder.encode(registerRequest.getPassword()));
 
-        // Handle ADMIN role registration: only existing ADMINs can register new ADMINs
         if (registerRequest.getRole() == UserRole.ADMIN) {
             Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
             if (authentication == null || !authentication.isAuthenticated() || authentication.getAuthorities().stream().noneMatch(a -> a.getAuthority().equals("ROLE_ADMIN"))) {
@@ -98,7 +94,7 @@ public class AuthService {
                 throw new AccessDeniedException("Only an existing ADMIN can register another ADMIN.");
             }
             user.setRole(UserRole.ADMIN);
-            // Even new ADMINs start as PENDING, requiring employee creation for activation
+
             user.setStatus(UserStatus.PENDING);
             logger.info("User {} registered as PENDING ADMIN.", registerRequest.getEmail());
         } else {

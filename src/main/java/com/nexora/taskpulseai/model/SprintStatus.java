@@ -1,7 +1,8 @@
 package com.nexora.taskpulseai.model;
 
 public enum SprintStatus {
-    PLANNED,
+    PLANNING,
     ACTIVE,
-    COMPLETED
+    COMPLETED,
+    CLOSED
 }

@@ -1,14 +1,18 @@
 package com.nexora.taskpulseai.controller;
 
-import com.nexora.taskpulseai.dto.SprintRequestDTO;
-import com.nexora.taskpulseai.model.Sprint;
-import com.nexora.taskpulseai.model.SprintStatus;
+import com.nexora.taskpulseai.dto.SprintCreateRequest;
+import com.nexora.taskpulseai.dto.SprintResponse;
+import com.nexora.taskpulseai.dto.SprintUpdateRequest;
 import com.nexora.taskpulseai.service.SprintService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/sprints")
@@ -21,20 +25,34 @@ public class SprintController {
     }
 
     @PostMapping
-    // DEVELOPER access enabled for testing sprint creation workflow
-    @PreAuthorize("hasAnyRole('DEVELOPER', 'PROJECT_MANAGER', 'TEAM_LEAD', 'ADMIN')")
-    public ResponseEntity<Sprint> createSprint(@RequestBody SprintRequestDTO dto) {
-        return ResponseEntity.ok(sprintService.createSprint(dto));
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROJECT_MANAGER', 'TEAM_LEAD')")
+    public ResponseEntity<SprintResponse> createSprint(@Valid @RequestBody SprintCreateRequest createRequest) {
+        SprintResponse createdSprint = sprintService.createSprint(createRequest);
+        return new ResponseEntity<>(createdSprint, HttpStatus.CREATED);
     }
 
-    @GetMapping("/project/{projectId}")
-    public ResponseEntity<List<Sprint>> getSprintsByProject(@PathVariable Long projectId) {
-        return ResponseEntity.ok(sprintService.getSprintsByProject(projectId));
+    @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROJECT_MANAGER', 'TEAM_LEAD', 'DEVELOPER', 'CLIENT_VIEWER')")
+    public ResponseEntity<List<SprintResponse>> getAllSprints() {
+        return ResponseEntity.ok(sprintService.getAllSprints());
     }
 
-    @PutMapping("/{id}/status")
-    @PreAuthorize("hasAnyRole('DEVELOPER', 'PROJECT_MANAGER', 'TEAM_LEAD', 'ADMIN')")
-    public ResponseEntity<Sprint> updateSprintStatus(@PathVariable Long id, @RequestParam SprintStatus status) {
-        return ResponseEntity.ok(sprintService.updateSprintStatus(id, status));
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROJECT_MANAGER', 'TEAM_LEAD', 'DEVELOPER', 'CLIENT_VIEWER')")
+    public ResponseEntity<SprintResponse> getSprintById(@PathVariable Long id) {
+        return ResponseEntity.ok(sprintService.getSprintById(id));
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROJECT_MANAGER', 'TEAM_LEAD')")
+    public ResponseEntity<SprintResponse> updateSprint(@PathVariable Long id, @Valid @RequestBody SprintUpdateRequest updateRequest) {
+        return ResponseEntity.ok(sprintService.updateSprint(id, updateRequest));
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROJECT_MANAGER')")
+    public ResponseEntity<Map<String, String>> deleteSprint(@PathVariable Long id) {
+        sprintService.deleteSprint(id);
+        return ResponseEntity.ok(Collections.singletonMap("message", "Sprint with ID " + id + " deleted successfully."));
     }
 }
