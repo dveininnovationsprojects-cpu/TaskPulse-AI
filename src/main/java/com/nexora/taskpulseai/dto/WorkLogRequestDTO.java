@@ -13,4 +13,6 @@ public class WorkLogRequestDTO {
     private Double loggedHours;
     private LocalDate logDate;
     private String description;
+    private String notes;
+    private Double progressPercent;
 }

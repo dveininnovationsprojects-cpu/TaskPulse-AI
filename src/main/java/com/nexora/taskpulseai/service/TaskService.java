@@ -8,6 +8,7 @@ import com.nexora.taskpulseai.repository.UserRepository;
 import com.nexora.taskpulseai.repository.TaskRepository;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -17,13 +18,16 @@ public class TaskService {
     private final ProjectRepository projectRepository;
     private final SprintRepository sprintRepository;
     private final UserRepository userRepository;
+    private final ActivityEventService activityEventService;
 
     public TaskService(TaskRepository taskRepository, ProjectRepository projectRepository,
-                       SprintRepository sprintRepository, UserRepository userRepository) {
+                       SprintRepository sprintRepository, UserRepository userRepository,
+                       ActivityEventService activityEventService) {
         this.taskRepository = taskRepository;
         this.projectRepository = projectRepository;
         this.sprintRepository = sprintRepository;
         this.userRepository = userRepository;
+        this.activityEventService = activityEventService;
     }
 
     public Task createTask(TaskRequestDTO dto) {
@@ -52,13 +56,21 @@ public class TaskService {
         task.setPriority(dto.getPriority() != null ? dto.getPriority() : TaskPriority.MEDIUM);
         task.setEstimatedHours(dto.getEstimatedHours());
         task.setActualHours(0.0);
+        task.setComplexity(dto.getComplexity());
+        task.setDeadline(dto.getDeadline());
 
-        return taskRepository.save(task);
+        Task saved = taskRepository.save(task);
+        activityEventService.logActivity("TASK", saved.getId(), "CREATE_TASK", null, saved.getStatus().name());
+        return saved;
     }
 
     public Task updateTask(Long taskId, TaskRequestDTO dto) {
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new IllegalArgumentException("Task not found with id: " + taskId));
+
+        String oldStatus = task.getStatus().name();
+        String oldComplexity = task.getComplexity();
+        LocalDate oldDeadline = task.getDeadline();
 
         if (dto.getTaskName() != null) {
             task.setTaskName(dto.getTaskName());
@@ -89,20 +101,48 @@ public class TaskService {
         if (dto.getEstimatedHours() != null) {
             task.setEstimatedHours(dto.getEstimatedHours());
         }
+        if (dto.getComplexity() != null) {
+            task.setComplexity(dto.getComplexity());
+        }
+        if (dto.getDeadline() != null) {
+            task.setDeadline(dto.getDeadline());
+        }
 
-        return taskRepository.save(task);
+        Task saved = taskRepository.save(task);
+
+        if (dto.getStatus() != null && !oldStatus.equals(saved.getStatus().name())) {
+            activityEventService.logActivity("TASK", saved.getId(), "STATUS_CHANGE", oldStatus, saved.getStatus().name());
+        }
+        if (dto.getComplexity() != null && (oldComplexity == null || !oldComplexity.equals(saved.getComplexity()))) {
+            activityEventService.logActivity("TASK", saved.getId(), "COMPLEXITY_CHANGE", oldComplexity, saved.getComplexity());
+        }
+        if (dto.getDeadline() != null && (oldDeadline == null || !oldDeadline.equals(saved.getDeadline()))) {
+            activityEventService.logActivity("TASK", saved.getId(), "DEADLINE_CHANGE", 
+                oldDeadline != null ? oldDeadline.toString() : null, 
+                saved.getDeadline() != null ? saved.getDeadline().toString() : null);
+        }
+
+        return saved;
     }
 
     public Task updateTaskStatus(Long taskId, TaskStatus status) {
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new IllegalArgumentException("Task not found with id: " + taskId));
+        String oldStatus = task.getStatus().name();
         task.setStatus(status);
-        return taskRepository.save(task);
+        Task saved = taskRepository.save(task);
+
+        if (!oldStatus.equals(status.name())) {
+            activityEventService.logActivity("TASK", saved.getId(), "STATUS_CHANGE", oldStatus, status.name());
+        }
+        return saved;
     }
 
     public Task assignTask(Long taskId, Long assigneeId) {
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new IllegalArgumentException("Task not found with id: " + taskId));
+
+        String oldAssignee = task.getAssignee() != null ? task.getAssignee().getEmail() : "UNASSIGNED";
 
         if (assigneeId != null) {
             User assignee = userRepository.findById(assigneeId)
@@ -111,7 +151,13 @@ public class TaskService {
         } else {
             task.setAssignee(null);
         }
-        return taskRepository.save(task);
+        Task saved = taskRepository.save(task);
+
+        String newAssignee = saved.getAssignee() != null ? saved.getAssignee().getEmail() : "UNASSIGNED";
+        if (!oldAssignee.equals(newAssignee)) {
+            activityEventService.logActivity("TASK", saved.getId(), "ASSIGNEE_CHANGE", oldAssignee, newAssignee);
+        }
+        return saved;
     }
 
     public List<Task> getTasksByProject(Long projectId) {

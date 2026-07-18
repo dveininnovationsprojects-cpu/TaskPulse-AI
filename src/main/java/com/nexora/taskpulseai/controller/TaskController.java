@@ -21,39 +21,43 @@ public class TaskController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('PROJECT_MANAGER', 'TEAM_LEAD', 'ADMIN')")
+    @PreAuthorize("@securityUtils.canCreateTask(#dto.projectId, #dto.sprintId)")
     public ResponseEntity<Task> createTask(@RequestBody TaskRequestDTO dto) {
         return ResponseEntity.ok(taskService.createTask(dto));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('PROJECT_MANAGER', 'TEAM_LEAD', 'ADMIN')")
+    @PreAuthorize("@securityUtils.canManageTask(#id)")
     public ResponseEntity<Task> updateTask(@PathVariable Long id, @RequestBody TaskRequestDTO dto) {
         return ResponseEntity.ok(taskService.updateTask(id, dto));
     }
 
-    @PutMapping("/{id}/status")
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("@securityUtils.canUpdateTaskStatus(#id)")
     public ResponseEntity<Task> updateTaskStatus(@PathVariable Long id, @RequestParam TaskStatus status) {
         return ResponseEntity.ok(taskService.updateTaskStatus(id, status));
     }
 
     @PutMapping("/{id}/assign")
-    @PreAuthorize("hasAnyRole('PROJECT_MANAGER', 'TEAM_LEAD', 'ADMIN')")
+    @PreAuthorize("@securityUtils.canManageTask(#id)")
     public ResponseEntity<Task> assignTask(@PathVariable Long id, @RequestParam(required = false) Long assigneeId) {
         return ResponseEntity.ok(taskService.assignTask(id, assigneeId));
     }
 
     @GetMapping("/project/{projectId}")
+    @PreAuthorize("@securityUtils.canViewProject(#projectId)")
     public ResponseEntity<List<Task>> getTasksByProject(@PathVariable Long projectId) {
         return ResponseEntity.ok(taskService.getTasksByProject(projectId));
     }
 
     @GetMapping("/sprint/{sprintId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROJECT_MANAGER', 'TEAM_LEAD', 'DEVELOPER', 'DATA_ANALYST', 'CLIENT_VIEWER')")
     public ResponseEntity<List<Task>> getTasksBySprint(@PathVariable Long sprintId) {
         return ResponseEntity.ok(taskService.getTasksBySprint(sprintId));
     }
 
     @GetMapping("/assignee/{assigneeId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROJECT_MANAGER', 'TEAM_LEAD', 'DEVELOPER', 'DATA_ANALYST', 'CLIENT_VIEWER')")
     public ResponseEntity<List<Task>> getTasksByAssignee(@PathVariable Long assigneeId) {
         return ResponseEntity.ok(taskService.getTasksByAssignee(assigneeId));
     }

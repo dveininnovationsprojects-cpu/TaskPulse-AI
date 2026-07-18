@@ -28,6 +28,9 @@ class BlockerServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private ActivityEventService activityEventService;
+
     @InjectMocks
     private BlockerService blockerService;
 

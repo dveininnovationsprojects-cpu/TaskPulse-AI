@@ -26,16 +26,20 @@ public class WorkLog {
     private Task task;
 
     @ManyToOne
-    @JoinColumn(name = "user_id", nullable = false)
+    @JoinColumn(name = "employee_id", nullable = false)
     private User user;
 
-    @Column(nullable = false)
+    @Column(name = "hours_spent", nullable = false)
     private Double loggedHours;
 
     @Column(nullable = false)
     private LocalDate logDate;
 
+    @Column(name = "notes")
     private String description;
+
+    @Column(name = "progress_percent")
+    private Double progressPercent;
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();

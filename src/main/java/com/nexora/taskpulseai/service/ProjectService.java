@@ -21,10 +21,13 @@ public class ProjectService {
 
     private final ProjectRepository projectRepository;
     private final UserRepository userRepository;
+    private final ActivityEventService activityEventService;
 
-    public ProjectService(ProjectRepository projectRepository, UserRepository userRepository) {
+    public ProjectService(ProjectRepository projectRepository, UserRepository userRepository,
+                          ActivityEventService activityEventService) {
         this.projectRepository = projectRepository;
         this.userRepository = userRepository;
+        this.activityEventService = activityEventService;
     }
 
     public List<Project> getAllProjects() {
@@ -44,7 +47,6 @@ public class ProjectService {
 
             if (owner.getRole() == null) {
                 logger.error("Owner role is NULL for user ID: {}", owner.getId());
-                // Consider throwing a BadRequestException here if a null role is truly an invalid state for an owner
             } else {
                 logger.info("Owner role for user ID {}: {}", owner.getId(), owner.getRole().name());
             }
@@ -59,10 +61,12 @@ public class ProjectService {
             if (savedProject.getOwner().getRole() == null) {
                 logger.error("Saved project owner role is NULL for user ID: {}", savedProject.getOwner().getId());
             } else {
-                savedProject.getOwner().getRole(); // Ensure role is loaded for serialization
+                savedProject.getOwner().getRole();
                 logger.info("Saved project owner role for user ID {}: {}", savedProject.getOwner().getId(), savedProject.getOwner().getRole().name());
             }
         }
+
+        activityEventService.logActivity("PROJECT", savedProject.getId(), "CREATE_PROJECT", null, savedProject.getProjectName());
 
         return savedProject;
     }
@@ -81,7 +85,11 @@ public class ProjectService {
         if (projectUpdateRequest.getOwnerId() != null) {
             User newOwner = userRepository.findById(projectUpdateRequest.getOwnerId())
                     .orElseThrow(() -> new ResourceNotFoundException("New project owner not found with ID: " + projectUpdateRequest.getOwnerId()));
-            existingProject.setOwner(newOwner);
+            if (existingProject.getOwner() == null || !existingProject.getOwner().getId().equals(newOwner.getId())) {
+                String oldOwner = existingProject.getOwner() != null ? existingProject.getOwner().getEmail() : "NONE";
+                existingProject.setOwner(newOwner);
+                activityEventService.logActivity("PROJECT", existingProject.getId(), "OWNERSHIP_CHANGE", oldOwner, newOwner.getEmail());
+            }
         }
         if (projectUpdateRequest.getStartDate() != null) {
             existingProject.setStartDate(projectUpdateRequest.getStartDate());

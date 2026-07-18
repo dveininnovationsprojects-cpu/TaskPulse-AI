@@ -17,10 +17,12 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final ActivityEventService activityEventService;
 
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, ActivityEventService activityEventService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.activityEventService = activityEventService;
     }
 
     public List<User> getAllUsers() {
@@ -47,8 +49,10 @@ public class UserService {
             });
             existingUser.setEmail(userUpdateRequest.getEmail());
         }
-        if (userUpdateRequest.getRole() != null) {
+        if (userUpdateRequest.getRole() != null && !userUpdateRequest.getRole().equals(existingUser.getRole())) {
+            String oldRole = existingUser.getRole() != null ? existingUser.getRole().name() : "NONE";
             existingUser.setRole(userUpdateRequest.getRole());
+            activityEventService.logActivity("USER", existingUser.getId(), "ROLE_CHANGE", oldRole, userUpdateRequest.getRole().name());
         }
         if (userUpdateRequest.getStatus() != null) {
             existingUser.setStatus(userUpdateRequest.getStatus());

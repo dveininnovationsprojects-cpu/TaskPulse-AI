@@ -10,6 +10,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+
 @Service
 public class WorkLogService {
 
@@ -31,12 +34,23 @@ public class WorkLogService {
         User user = userRepository.findById(dto.getUserId())
                 .orElseThrow(() -> new IllegalArgumentException("User not found with id: " + dto.getUserId()));
 
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
+            User currentUser = userRepository.findByEmail(auth.getName()).orElse(null);
+            if (currentUser != null && currentUser.getRole() == UserRole.DEVELOPER) {
+                if (task.getAssignee() == null || !task.getAssignee().getId().equals(currentUser.getId())) {
+                    throw new org.springframework.security.access.AccessDeniedException("You can only log work for your assigned tasks.");
+                }
+            }
+        }
+
         WorkLog workLog = new WorkLog();
         workLog.setTask(task);
         workLog.setUser(user);
         workLog.setLoggedHours(dto.getLoggedHours());
         workLog.setLogDate(dto.getLogDate());
-        workLog.setDescription(dto.getDescription());
+        workLog.setDescription(dto.getNotes() != null ? dto.getNotes() : dto.getDescription());
+        workLog.setProgressPercent(dto.getProgressPercent());
 
         double currentActual = task.getActualHours() != null ? task.getActualHours() : 0.0;
         task.setActualHours(currentActual + dto.getLoggedHours());

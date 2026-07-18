@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
@@ -25,7 +26,7 @@ public class Blocker {
     private Task task;
 
     @ManyToOne
-    @JoinColumn(name = "reported_by_id", nullable = false)
+    @JoinColumn(name = "employee_id", nullable = false)
     private User reportedBy;
 
     @Column(nullable = false)
@@ -34,6 +35,9 @@ public class Blocker {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private BlockerStatus status = BlockerStatus.ACTIVE;
+
+    @Column(name = "expected_resolution_date")
+    private LocalDate expectedResolutionDate;
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();

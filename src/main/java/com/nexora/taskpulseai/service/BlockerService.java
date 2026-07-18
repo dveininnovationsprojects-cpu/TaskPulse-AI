@@ -17,11 +17,14 @@ public class BlockerService {
     private final BlockerRepository blockerRepository;
     private final TaskRepository taskRepository;
     private final UserRepository userRepository;
+    private final ActivityEventService activityEventService;
 
-    public BlockerService(BlockerRepository blockerRepository, TaskRepository taskRepository, UserRepository userRepository) {
+    public BlockerService(BlockerRepository blockerRepository, TaskRepository taskRepository,
+                          UserRepository userRepository, ActivityEventService activityEventService) {
         this.blockerRepository = blockerRepository;
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
+        this.activityEventService = activityEventService;
     }
 
     @Transactional
@@ -32,16 +35,26 @@ public class BlockerService {
         User reportedBy = userRepository.findById(dto.getReportedById())
                 .orElseThrow(() -> new IllegalArgumentException("User not found with id: " + dto.getReportedById()));
 
+        String oldStatus = task.getStatus().name();
+
         Blocker blocker = new Blocker();
         blocker.setTask(task);
         blocker.setReportedBy(reportedBy);
         blocker.setReason(dto.getReason());
         blocker.setStatus(BlockerStatus.ACTIVE);
+        blocker.setExpectedResolutionDate(dto.getExpectedResolutionDate());
+
+        Blocker savedBlocker = blockerRepository.save(blocker);
 
         task.setStatus(TaskStatus.BLOCKED);
         taskRepository.save(task);
 
-        return blockerRepository.save(blocker);
+        activityEventService.logActivity("BLOCKER", savedBlocker.getId(), "BLOCKER_REPORT", null, savedBlocker.getReason());
+        if (!oldStatus.equals("BLOCKED")) {
+            activityEventService.logActivity("TASK", task.getId(), "STATUS_CHANGE", oldStatus, "BLOCKED");
+        }
+
+        return savedBlocker;
     }
 
     @Transactional
@@ -57,10 +70,18 @@ public class BlockerService {
         blocker.setResolvedAt(LocalDateTime.now());
 
         Task task = blocker.getTask();
+        String oldStatus = task.getStatus().name();
         task.setStatus(TaskStatus.IN_PROGRESS);
         taskRepository.save(task);
 
-        return blockerRepository.save(blocker);
+        Blocker savedBlocker = blockerRepository.save(blocker);
+
+        activityEventService.logActivity("BLOCKER", savedBlocker.getId(), "BLOCKER_RESOLVED", savedBlocker.getReason(), "RESOLVED");
+        if (!oldStatus.equals("IN_PROGRESS")) {
+            activityEventService.logActivity("TASK", task.getId(), "STATUS_CHANGE", oldStatus, "IN_PROGRESS");
+        }
+
+        return savedBlocker;
     }
 
     public List<Blocker> getActiveBlockers() {

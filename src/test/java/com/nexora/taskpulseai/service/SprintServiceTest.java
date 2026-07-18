@@ -1,6 +1,9 @@
 package com.nexora.taskpulseai.service;
 
-import com.nexora.taskpulseai.dto.SprintRequestDTO;
+import com.nexora.taskpulseai.dto.SprintCreateRequest;
+import com.nexora.taskpulseai.dto.SprintResponse;
+import com.nexora.taskpulseai.dto.SprintUpdateRequest;
+import com.nexora.taskpulseai.exception.ResourceNotFoundException;
 import com.nexora.taskpulseai.model.Project;
 import com.nexora.taskpulseai.model.Sprint;
 import com.nexora.taskpulseai.model.SprintStatus;
@@ -37,12 +40,12 @@ class SprintServiceTest {
 
     @Test
     void createSprint_Success() {
-        SprintRequestDTO dto = new SprintRequestDTO();
+        SprintCreateRequest dto = new SprintCreateRequest();
         dto.setProjectId(1L);
         dto.setSprintName("Sprint 1");
         dto.setStartDate(LocalDate.now());
         dto.setEndDate(LocalDate.now().plusDays(14));
-        dto.setStatus(SprintStatus.PLANNED);
+        dto.setStatus(SprintStatus.PLANNING);
 
         Project project = new Project();
         project.setId(1L);
@@ -52,46 +55,59 @@ class SprintServiceTest {
         sprint.setId(1L);
         sprint.setSprintName("Sprint 1");
         sprint.setProject(project);
-        sprint.setStatus(SprintStatus.PLANNED);
+        sprint.setStatus(SprintStatus.PLANNING);
+        sprint.setStartDate(dto.getStartDate());
+        sprint.setEndDate(dto.getEndDate());
 
         when(projectRepository.findById(1L)).thenReturn(Optional.of(project));
         when(sprintRepository.save(any(Sprint.class))).thenReturn(sprint);
 
-        Sprint created = sprintService.createSprint(dto);
+        SprintResponse created = sprintService.createSprint(dto);
 
         assertNotNull(created);
         assertEquals("Sprint 1", created.getSprintName());
-        assertEquals(project, created.getProject());
+        assertEquals(1L, created.getProjectId());
         verify(projectRepository, times(1)).findById(1L);
         verify(sprintRepository, times(1)).save(any(Sprint.class));
     }
 
     @Test
     void createSprint_ProjectNotFound_ThrowsException() {
-        SprintRequestDTO dto = new SprintRequestDTO();
+        SprintCreateRequest dto = new SprintCreateRequest();
         dto.setProjectId(99L);
         dto.setSprintName("Invalid Project Sprint");
+        dto.setStartDate(LocalDate.now());
+        dto.setEndDate(LocalDate.now().plusDays(14));
 
         when(projectRepository.findById(99L)).thenReturn(Optional.empty());
 
-        Exception exception = assertThrows(IllegalArgumentException.class, () -> {
+        Exception exception = assertThrows(ResourceNotFoundException.class, () -> {
             sprintService.createSprint(dto);
         });
 
-        assertEquals("Project not found with id: 99", exception.getMessage());
+        assertEquals("Project not found with ID: 99", exception.getMessage());
         verify(sprintRepository, never()).save(any(Sprint.class));
     }
 
     @Test
-    void updateSprintStatus_Success() {
+    void updateSprint_Success() {
+        Project project = new Project();
+        project.setId(1L);
+        project.setProjectName("Test Project");
+
         Sprint sprint = new Sprint();
         sprint.setId(1L);
-        sprint.setStatus(SprintStatus.PLANNED);
+        sprint.setProject(project);
+        sprint.setStatus(SprintStatus.PLANNING);
+        sprint.setSprintName("Sprint 1");
+
+        SprintUpdateRequest updateRequest = new SprintUpdateRequest();
+        updateRequest.setStatus(SprintStatus.ACTIVE);
 
         when(sprintRepository.findById(1L)).thenReturn(Optional.of(sprint));
         when(sprintRepository.save(any(Sprint.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Sprint updated = sprintService.updateSprintStatus(1L, SprintStatus.ACTIVE);
+        SprintResponse updated = sprintService.updateSprint(1L, updateRequest);
 
         assertNotNull(updated);
         assertEquals(SprintStatus.ACTIVE, updated.getStatus());
