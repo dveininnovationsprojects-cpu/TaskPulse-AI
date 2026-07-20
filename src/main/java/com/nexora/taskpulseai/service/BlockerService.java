@@ -35,6 +35,19 @@ public class BlockerService {
         User reportedBy = userRepository.findById(dto.getReportedById())
                 .orElseThrow(() -> new IllegalArgumentException("User not found with id: " + dto.getReportedById()));
 
+        org.springframework.security.core.Authentication auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
+            User currentUser = userRepository.findByEmail(auth.getName()).orElse(null);
+            if (currentUser != null && currentUser.getRole() == UserRole.DEVELOPER) {
+                if (!currentUser.getId().equals(dto.getReportedById())) {
+                    throw new org.springframework.security.access.AccessDeniedException("You can only report blockers for yourself.");
+                }
+                if (task.getAssignee() == null || !task.getAssignee().getId().equals(currentUser.getId())) {
+                    throw new org.springframework.security.access.AccessDeniedException("You can only report blockers on your assigned tasks.");
+                }
+            }
+        }
+
         String oldStatus = task.getStatus().name();
 
         Blocker blocker = new Blocker();

@@ -57,8 +57,21 @@ public class TaskController {
     }
 
     @GetMapping("/assignee/{assigneeId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PROJECT_MANAGER', 'TEAM_LEAD', 'DEVELOPER', 'DATA_ANALYST', 'CLIENT_VIEWER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROJECT_MANAGER', 'TEAM_LEAD', 'DATA_ANALYST') or (hasRole('DEVELOPER') and @securityUtils.getCurrentUser().id == #assigneeId)")
     public ResponseEntity<List<Task>> getTasksByAssignee(@PathVariable Long assigneeId) {
         return ResponseEntity.ok(taskService.getTasksByAssignee(assigneeId));
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("@securityUtils.canViewTask(#id)")
+    public ResponseEntity<Task> getTaskById(@PathVariable Long id) {
+        return ResponseEntity.ok(taskService.getTaskById(id));
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("@securityUtils.canManageTask(#id)")
+    public ResponseEntity<Void> deleteTask(@PathVariable Long id) {
+        taskService.deleteTask(id);
+        return ResponseEntity.ok().build();
     }
 }

@@ -4,6 +4,7 @@ import com.nexora.taskpulseai.dto.UserUpdateRequest;
 import com.nexora.taskpulseai.exception.BadRequestException;
 import com.nexora.taskpulseai.exception.ResourceNotFoundException;
 import com.nexora.taskpulseai.model.User;
+import com.nexora.taskpulseai.model.UserRole;
 import com.nexora.taskpulseai.model.UserStatus;
 import com.nexora.taskpulseai.repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -74,5 +75,22 @@ public class UserService {
             throw new ResourceNotFoundException("User not found with ID: " + id);
         }
         userRepository.deleteById(id);
+    }
+
+    @Transactional
+    public User createUser(com.nexora.taskpulseai.dto.RegisterRequest request) {
+        if (userRepository.findByEmail(request.getEmail()).isPresent()) {
+            throw new BadRequestException("Email already in use");
+        }
+        User user = new User();
+        user.setName(request.getName());
+        user.setEmail(request.getEmail());
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
+        user.setRole(request.getRole() != null ? request.getRole() : UserRole.DEVELOPER);
+        user.setStatus(UserStatus.ACTIVE);
+        
+        User savedUser = userRepository.save(user);
+        activityEventService.logActivity("USER", savedUser.getId(), "CREATE_USER", null, savedUser.getEmail());
+        return savedUser;
     }
 }

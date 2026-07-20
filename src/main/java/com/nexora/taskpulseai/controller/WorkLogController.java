@@ -27,7 +27,7 @@ public class WorkLogController {
     }
 
     @GetMapping("/task/{taskId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PROJECT_MANAGER', 'TEAM_LEAD', 'DEVELOPER', 'DATA_ANALYST', 'CLIENT_VIEWER')")
+    @PreAuthorize("@securityUtils.canUpdateTaskStatus(#taskId) or hasAnyRole('DATA_ANALYST', 'CLIENT_VIEWER')")
     public ResponseEntity<List<WorkLog>> getWorkLogsByTask(@PathVariable Long taskId) {
         return ResponseEntity.ok(workLogService.getWorkLogsByTask(taskId));
     }

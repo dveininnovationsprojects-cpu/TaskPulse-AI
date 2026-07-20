@@ -38,6 +38,9 @@ public class WorkLogService {
         if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
             User currentUser = userRepository.findByEmail(auth.getName()).orElse(null);
             if (currentUser != null && currentUser.getRole() == UserRole.DEVELOPER) {
+                if (!currentUser.getId().equals(dto.getUserId())) {
+                    throw new org.springframework.security.access.AccessDeniedException("You can only log work for yourself.");
+                }
                 if (task.getAssignee() == null || !task.getAssignee().getId().equals(currentUser.getId())) {
                     throw new org.springframework.security.access.AccessDeniedException("You can only log work for your assigned tasks.");
                 }

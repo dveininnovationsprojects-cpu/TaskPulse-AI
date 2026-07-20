@@ -171,4 +171,16 @@ public class TaskService {
     public List<Task> getTasksByAssignee(Long assigneeId) {
         return taskRepository.findByAssigneeId(assigneeId);
     }
+
+    public Task getTaskById(Long taskId) {
+        return taskRepository.findById(taskId)
+                .orElseThrow(() -> new IllegalArgumentException("Task not found with id: " + taskId));
+    }
+
+    public void deleteTask(Long taskId) {
+        Task task = taskRepository.findById(taskId)
+                .orElseThrow(() -> new IllegalArgumentException("Task not found with id: " + taskId));
+        taskRepository.delete(task);
+        activityEventService.logActivity("TASK", taskId, "DELETE_TASK", task.getTaskName(), null);
+    }
 }

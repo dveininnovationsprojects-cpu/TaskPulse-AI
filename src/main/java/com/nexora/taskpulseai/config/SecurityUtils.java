@@ -190,4 +190,29 @@ public class SecurityUtils {
         }
         return false;
     }
+
+    public boolean canViewTask(Long taskId) {
+        User currentUser = getCurrentUser();
+        if (currentUser == null) return false;
+
+        UserRole role = currentUser.getRole();
+        if (role == UserRole.ADMIN || role == UserRole.PROJECT_MANAGER || role == UserRole.DATA_ANALYST || role == UserRole.CLIENT_VIEWER) {
+            return true;
+        }
+
+        Optional<Task> taskOpt = taskRepository.findById(taskId);
+        if (!taskOpt.isPresent()) return false;
+        Task task = taskOpt.get();
+
+        if (role == UserRole.TEAM_LEAD) {
+            Project project = task.getProject();
+            return project.getOwner() != null && project.getOwner().getId().equals(currentUser.getId());
+        }
+
+        if (role == UserRole.DEVELOPER) {
+            return task.getAssignee() != null && task.getAssignee().getId().equals(currentUser.getId());
+        }
+
+        return false;
+    }
 }

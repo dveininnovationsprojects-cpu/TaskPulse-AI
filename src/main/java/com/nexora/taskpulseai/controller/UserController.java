@@ -58,6 +58,12 @@ public class UserController {
         return ResponseEntity.ok(updatedUser);
     }
 
+    @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<User> createUser(@RequestBody com.nexora.taskpulseai.dto.RegisterRequest request) {
+        return ResponseEntity.ok(userService.createUser(request));
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Map<String, String>> deleteUser(@PathVariable Long id) {
