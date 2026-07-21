@@ -1,8 +1,10 @@
 package com.nexora.taskpulseai.controller;
 
+import com.nexora.taskpulseai.dto.ChangePasswordRequest;
+import com.nexora.taskpulseai.dto.UserResponse;
 import com.nexora.taskpulseai.dto.UserUpdateRequest;
-import com.nexora.taskpulseai.model.User;
 import com.nexora.taskpulseai.service.UserService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -25,36 +27,31 @@ public class UserController {
         this.userService = userService;
     }
 
+    @PutMapping("/change-password")
+    @PreAuthorize("isAuthenticated()") // Any authenticated user can change their own password
+    public ResponseEntity<Map<String, String>> changePassword(@Valid @RequestBody ChangePasswordRequest changePasswordRequest) {
+        userService.changePassword(changePasswordRequest);
+        return ResponseEntity.ok(Collections.singletonMap("message", "Password changed successfully."));
+    }
+
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<List<User>> getAllUsers() {
-        List<User> users = userService.getAllUsers();
-        users.forEach(user -> {
-            if (user.getRole() == null) {
-                logger.error("User ID: {} has a NULL role before being returned by getAllUsers!", user.getId());
-            } else {
-                logger.info("User ID: {} has role: {}", user.getId(), user.getRole().name());
-            }
-        });
+    public ResponseEntity<List<UserResponse>> getAllUsers() {
+        List<UserResponse> users = userService.getAllUsers();
         return ResponseEntity.ok(users);
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<User> getUserById(@PathVariable Long id) {
-        User user = userService.getUserById(id);
-        if (user.getRole() == null) {
-            logger.error("User ID: {} has a NULL role before being returned by getUserById!", user.getId());
-        } else {
-            logger.info("User ID: {} has role: {}", user.getId(), user.getRole().name());
-        }
+    public ResponseEntity<UserResponse> getUserById(@PathVariable Long id) {
+        UserResponse user = userService.getUserById(id);
         return ResponseEntity.ok(user);
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<User> updateUser(@PathVariable Long id, @RequestBody UserUpdateRequest userUpdateRequest) {
-        User updatedUser = userService.updateUser(id, userUpdateRequest);
+    public ResponseEntity<UserResponse> updateUser(@PathVariable Long id, @RequestBody UserUpdateRequest userUpdateRequest) {
+        UserResponse updatedUser = userService.updateUser(id, userUpdateRequest);
         return ResponseEntity.ok(updatedUser);
     }
 

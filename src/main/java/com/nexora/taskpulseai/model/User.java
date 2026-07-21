@@ -40,17 +40,20 @@ public class User implements UserDetails {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private UserStatus status = UserStatus.PENDING; // Default to PENDING for new registrations
+    private UserStatus status = UserStatus.PENDING;
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_project_id", nullable = true) // Link to a specific project for Client Viewers
+    private Project assignedProject;
+
     @PostLoad
     private void postLoad() {
         if (this.role == null) {
-            this.role = UserRole.DEVELOPER; // Assign a default if loaded as null from DB
+            this.role = UserRole.DEVELOPER;
         }
-        // No change to status here, as PENDING is the new default for new users
     }
 
     @Override
@@ -81,6 +84,6 @@ public class User implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return status == UserStatus.ACTIVE; // Only active users can log in
+        return status == UserStatus.ACTIVE;
     }
 }

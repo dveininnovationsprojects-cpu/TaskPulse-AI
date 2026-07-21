@@ -1,18 +1,24 @@
 package com.nexora.taskpulseai.service;
 
+import com.nexora.taskpulseai.dto.ProjectSummaryResponse;
 import com.nexora.taskpulseai.dto.ProjectUpdateRequest;
 import com.nexora.taskpulseai.exception.BadRequestException;
 import com.nexora.taskpulseai.exception.ResourceNotFoundException;
 import com.nexora.taskpulseai.model.Project;
 import com.nexora.taskpulseai.model.User;
+import com.nexora.taskpulseai.model.UserRole;
 import com.nexora.taskpulseai.repository.ProjectRepository;
 import com.nexora.taskpulseai.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 public class ProjectService {
@@ -21,40 +27,60 @@ public class ProjectService {
 
     private final ProjectRepository projectRepository;
     private final UserRepository userRepository;
-    private final ActivityEventService activityEventService;
 
-    public ProjectService(ProjectRepository projectRepository, UserRepository userRepository,
-                          ActivityEventService activityEventService) {
+    public ProjectService(ProjectRepository projectRepository, UserRepository userRepository) {
         this.projectRepository = projectRepository;
         this.userRepository = userRepository;
-        this.activityEventService = activityEventService;
     }
 
     public List<Project> getAllProjects() {
+        User user = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+
+        if (user.getRole() == UserRole.CLIENT_VIEWER) {
+            if (user.getAssignedProject() != null) {
+                return Collections.singletonList(user.getAssignedProject());
+            } else {
+                return Collections.emptyList();
+            }
+        }
         return projectRepository.findAll();
     }
 
+    public List<ProjectSummaryResponse> getProjectSummaries() {
+        return projectRepository.findAll().stream()
+                .map(ProjectSummaryResponse::fromProject)
+                .collect(Collectors.toList());
+    }
+
     public Project getProjectById(Long id) {
-        return projectRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Project not found with ID: " + id));
+        User user = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        Project project = projectRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Project not found with ID: " + id + "."));
+
+        if (user.getRole() == UserRole.CLIENT_VIEWER) {
+            if (user.getAssignedProject() == null || !user.getAssignedProject().getId().equals(project.getId())) {
+                throw new AccessDeniedException("You do not have permission to view this project.");
+            }
+        }
+        return project;
     }
 
     @Transactional
     public Project createProject(Project project) {
-        if (project.getOwner() != null && project.getOwner().getId() != null) {
-            User owner = userRepository.findById(project.getOwner().getId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Project owner not found with ID: " + project.getOwner().getId()));
-
-            if (owner.getRole() == null) {
-                logger.error("Owner role is NULL for user ID: {}", owner.getId());
-            } else {
-                logger.info("Owner role for user ID {}: {}", owner.getId(), owner.getRole().name());
-            }
-
-            project.setOwner(owner);
-        } else {
-            throw new BadRequestException("Project owner must be provided.");
+        if (project.getOwner() == null || project.getOwner().getId() == null) {
+            throw new BadRequestException("Project owner ID must be provided.");
         }
+        User owner = userRepository.findById(project.getOwner().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Project owner not found with ID: " + project.getOwner().getId() + "."));
+
+        if (owner.getRole() == null) {
+            logger.error("Owner role is NULL for user ID: {}", owner.getId());
+            throw new BadRequestException("Owner user data is incomplete: role is missing.");
+        } else {
+            logger.info("Owner role for user ID {}: {}", owner.getId(), owner.getRole().name());
+        }
+
+        project.setOwner(owner);
         Project savedProject = projectRepository.save(project);
 
         if (savedProject.getOwner() != null) {
@@ -66,15 +92,13 @@ public class ProjectService {
             }
         }
 
-        activityEventService.logActivity("PROJECT", savedProject.getId(), "CREATE_PROJECT", null, savedProject.getProjectName());
-
         return savedProject;
     }
 
     @Transactional
     public Project updateProject(Long id, ProjectUpdateRequest projectUpdateRequest) {
         Project existingProject = projectRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Project not found with ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Project not found with ID: " + id + "."));
 
         if (projectUpdateRequest.getProjectName() != null) {
             existingProject.setProjectName(projectUpdateRequest.getProjectName());
@@ -84,12 +108,8 @@ public class ProjectService {
         }
         if (projectUpdateRequest.getOwnerId() != null) {
             User newOwner = userRepository.findById(projectUpdateRequest.getOwnerId())
-                    .orElseThrow(() -> new ResourceNotFoundException("New project owner not found with ID: " + projectUpdateRequest.getOwnerId()));
-            if (existingProject.getOwner() == null || !existingProject.getOwner().getId().equals(newOwner.getId())) {
-                String oldOwner = existingProject.getOwner() != null ? existingProject.getOwner().getEmail() : "NONE";
-                existingProject.setOwner(newOwner);
-                activityEventService.logActivity("PROJECT", existingProject.getId(), "OWNERSHIP_CHANGE", oldOwner, newOwner.getEmail());
-            }
+                    .orElseThrow(() -> new ResourceNotFoundException("New project owner not found with ID: " + projectUpdateRequest.getOwnerId() + "."));
+            existingProject.setOwner(newOwner);
         }
         if (projectUpdateRequest.getStartDate() != null) {
             existingProject.setStartDate(projectUpdateRequest.getStartDate());
@@ -106,7 +126,6 @@ public class ProjectService {
 
         Project updatedProject = projectRepository.save(existingProject);
 
-        // Ensure owner's role is loaded for serialization
         if (updatedProject.getOwner() != null) {
             updatedProject.getOwner().getRole();
         }
@@ -115,7 +134,7 @@ public class ProjectService {
 
     public void deleteProject(Long id) {
         if (!projectRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Project not found with ID: " + id);
+            throw new ResourceNotFoundException("Project not found with ID: " + id + ".");
         }
         projectRepository.deleteById(id);
     }

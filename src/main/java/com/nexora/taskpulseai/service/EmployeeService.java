@@ -24,7 +24,7 @@ public class EmployeeService {
 
     private final EmployeeRepository employeeRepository;
     private final UserRepository userRepository;
-    private final UserService userService; // Inject UserService
+    private final UserService userService;
 
     public EmployeeService(EmployeeRepository employeeRepository, UserRepository userRepository, UserService userService) {
         this.employeeRepository = employeeRepository;
@@ -35,11 +35,10 @@ public class EmployeeService {
     @Transactional
     public EmployeeResponse createEmployee(EmployeeCreateRequest createRequest) {
         User user = userRepository.findById(createRequest.getUserId())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + createRequest.getUserId()));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + createRequest.getUserId() + ". Cannot create employee profile."));
 
-        // Check if an employee profile already exists for this user
         employeeRepository.findByUser(user).ifPresent(e -> {
-            throw new BadRequestException("An employee profile already exists for user ID: " + user.getId());
+            throw new BadRequestException("An employee profile already exists for user ID: " + user.getId() + ". Each user can only have one employee profile.");
         });
 
         Employee employee = new Employee();
@@ -51,8 +50,8 @@ public class EmployeeService {
 
         Employee savedEmployee = employeeRepository.save(employee);
 
-        // Activate the user after creating their employee profile
         userService.activateUser(user.getId());
+        logger.info("User ID {} activated upon employee profile creation.", user.getId());
 
         return EmployeeResponse.fromEmployee(savedEmployee);
     }
@@ -65,14 +64,14 @@ public class EmployeeService {
 
     public EmployeeResponse getEmployeeById(Long id) {
         Employee employee = employeeRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Employee not found with ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Employee not found with ID: " + id + "."));
         return EmployeeResponse.fromEmployee(employee);
     }
 
     @Transactional
     public EmployeeResponse updateEmployee(Long id, EmployeeUpdateRequest updateRequest) {
         Employee existingEmployee = employeeRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Employee not found with ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Employee not found with ID: " + id + "."));
 
         if (updateRequest.getDepartment() != null) {
             existingEmployee.setDepartment(updateRequest.getDepartment());
@@ -93,9 +92,8 @@ public class EmployeeService {
 
     public void deleteEmployee(Long id) {
         if (!employeeRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Employee not found with ID: " + id);
+            throw new ResourceNotFoundException("Employee not found with ID: " + id + ".");
         }
-
         employeeRepository.deleteById(id);
     }
 }
