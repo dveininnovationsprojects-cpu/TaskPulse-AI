@@ -4,11 +4,15 @@ import com.nexora.taskpulseai.config.JwtTokenProvider;
 import com.nexora.taskpulseai.dto.AuthResponse;
 import com.nexora.taskpulseai.dto.LoginRequest;
 import com.nexora.taskpulseai.dto.RegisterRequest;
+import com.nexora.taskpulseai.exception.BadRequestException;
+import com.nexora.taskpulseai.exception.ResourceNotFoundException;
 import com.nexora.taskpulseai.exception.UserNotApprovedException;
+import com.nexora.taskpulseai.model.Project;
 import com.nexora.taskpulseai.model.User;
 import com.nexora.taskpulseai.model.UserRole;
 import com.nexora.taskpulseai.model.UserStatus;
 import com.nexora.taskpulseai.repository.EmployeeRepository;
+import com.nexora.taskpulseai.repository.ProjectRepository;
 import com.nexora.taskpulseai.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,14 +33,17 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
     private final EmployeeRepository employeeRepository;
+    private final ProjectRepository projectRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider tokenProvider;
 
     public AuthService(AuthenticationManager authenticationManager, UserRepository userRepository,
-                       EmployeeRepository employeeRepository, PasswordEncoder passwordEncoder, JwtTokenProvider tokenProvider) {
+                       EmployeeRepository employeeRepository, ProjectRepository projectRepository,
+                       PasswordEncoder passwordEncoder, JwtTokenProvider tokenProvider) {
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
         this.employeeRepository = employeeRepository;
+        this.projectRepository = projectRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenProvider = tokenProvider;
     }
@@ -61,17 +68,17 @@ public class AuthService {
 
         if (user.getStatus() == UserStatus.PENDING) {
             logger.warn("Login denied for pending user: {}", user.getEmail());
-            throw new UserNotApprovedException("Access denied. User is pending admin approval.");
+            throw new UserNotApprovedException("Access denied. Your account is pending admin approval.");
         }
 
-        if (user.getRole() != UserRole.ADMIN && !employeeRepository.findByUser(user).isPresent()) {
-            logger.warn("Login denied for user {} (non-admin) - no employee profile found.", user.getEmail());
-            throw new UserNotApprovedException("Access denied. Employee profile not created by admin.");
+        if (user.getRole() != UserRole.ADMIN && user.getRole() != UserRole.CLIENT_VIEWER && !employeeRepository.findByUser(user).isPresent()) {
+            throw new UserNotApprovedException("Access denied. Your employee profile has not been created by an admin.");
         }
 
         String token = tokenProvider.createToken(authentication);
         logger.info("JWT token generated for user: {}", loginRequest.getEmail());
-        return new AuthResponse(token);
+
+        return new AuthResponse(token, user.getId(), user.getName(), user.getEmail(), user.getRole());
     }
 
     @Transactional
@@ -79,27 +86,34 @@ public class AuthService {
         logger.info("Attempting registration for user: {}", registerRequest.getEmail());
         if (userRepository.findByEmail(registerRequest.getEmail()).isPresent()) {
             logger.warn("Registration failed: Email already in use: {}", registerRequest.getEmail());
-            throw new IllegalArgumentException("Email already in use");
+            throw new BadRequestException("Registration failed: The email address '" + registerRequest.getEmail() + "' is already in use.");
         }
 
         User user = new User();
         user.setName(registerRequest.getName());
         user.setEmail(registerRequest.getEmail());
         user.setPassword(passwordEncoder.encode(registerRequest.getPassword()));
+        user.setStatus(UserStatus.PENDING); // All new users start as PENDING
 
-        if (registerRequest.getRole() == UserRole.ADMIN) {
+        UserRole role = registerRequest.getRole() != null ? registerRequest.getRole() : UserRole.DEVELOPER;
+        user.setRole(role);
+
+        if (role == UserRole.ADMIN) {
             Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
             if (authentication == null || !authentication.isAuthenticated() || authentication.getAuthorities().stream().noneMatch(a -> a.getAuthority().equals("ROLE_ADMIN"))) {
                 logger.warn("Registration failed: Non-admin user attempted to register ADMIN role: {}", registerRequest.getEmail());
-                throw new AccessDeniedException("Only an existing ADMIN can register another ADMIN.");
+                throw new AccessDeniedException("You do not have permission to register a new ADMIN user.");
             }
-            user.setRole(UserRole.ADMIN);
-
-            user.setStatus(UserStatus.PENDING);
             logger.info("User {} registered as PENDING ADMIN.", registerRequest.getEmail());
+        } else if (role == UserRole.CLIENT_VIEWER) {
+            if (registerRequest.getProjectId() == null) {
+                throw new BadRequestException("Registration failed: A Project ID is required to register a CLIENT_VIEWER.");
+            }
+            Project project = projectRepository.findById(registerRequest.getProjectId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Project not found with ID: " + registerRequest.getProjectId() + ". Cannot assign to client viewer."));
+            user.setAssignedProject(project);
+            logger.info("User {} registered as PENDING CLIENT_VIEWER for project ID {}.", registerRequest.getEmail(), project.getId());
         } else {
-            user.setRole(registerRequest.getRole() != null ? registerRequest.getRole() : UserRole.DEVELOPER);
-            user.setStatus(UserStatus.PENDING); // Non-admin users are PENDING by default
             logger.info("User {} registered as PENDING {}.", registerRequest.getEmail(), user.getRole());
         }
 
