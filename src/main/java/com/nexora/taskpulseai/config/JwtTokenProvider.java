@@ -8,7 +8,6 @@ import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
-
 import javax.crypto.SecretKey;
 import java.util.Date;
 import java.util.Base64;
@@ -25,7 +24,8 @@ public class JwtTokenProvider {
 
     private SecretKey secretKey;
 
-    private final long validityInMilliseconds = 3600000; // 1h
+
+    private final long validityInMilliseconds = 2592000000L;
 
     public String createToken(Authentication authentication) {
         User user = (User) authentication.getPrincipal();
@@ -34,6 +34,7 @@ public class JwtTokenProvider {
 
         logger.debug("Creating token for user: {}", user.getEmail());
         logger.debug("User authorities: {}", user.getAuthorities());
+        logger.debug("Token will expire at: {}", validity);
 
         String token = Jwts.builder()
                 .setSubject(user.getEmail())
