@@ -3,6 +3,7 @@ package com.nexora.taskpulseai.controller;
 import com.nexora.taskpulseai.dto.ChangePasswordRequest;
 import com.nexora.taskpulseai.dto.UserResponse;
 import com.nexora.taskpulseai.dto.UserUpdateRequest;
+import com.nexora.taskpulseai.model.User;
 import com.nexora.taskpulseai.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
