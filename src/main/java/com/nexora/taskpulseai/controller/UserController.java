@@ -3,6 +3,7 @@ package com.nexora.taskpulseai.controller;
 import com.nexora.taskpulseai.dto.ChangePasswordRequest;
 import com.nexora.taskpulseai.dto.UserResponse;
 import com.nexora.taskpulseai.dto.UserUpdateRequest;
+import com.nexora.taskpulseai.model.User;
 import com.nexora.taskpulseai.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -53,6 +54,12 @@ public class UserController {
     public ResponseEntity<UserResponse> updateUser(@PathVariable Long id, @RequestBody UserUpdateRequest userUpdateRequest) {
         UserResponse updatedUser = userService.updateUser(id, userUpdateRequest);
         return ResponseEntity.ok(updatedUser);
+    }
+
+    @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<User> createUser(@RequestBody com.nexora.taskpulseai.dto.RegisterRequest request) {
+        return ResponseEntity.ok(userService.createUser(request));
     }
 
     @DeleteMapping("/{id}")

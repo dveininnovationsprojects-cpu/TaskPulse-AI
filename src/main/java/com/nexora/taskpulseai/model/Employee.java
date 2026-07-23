@@ -22,6 +22,7 @@ public class Employee {
     @JoinColumn(name = "user_id", referencedColumnName = "id")
     private User user;
 
+    @Column(name = "department_id")
     private String department;
 
     private String skills;
