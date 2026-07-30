@@ -40,8 +40,6 @@ public class AnalyticsController {
     public ResponseEntity<AnalyticsQueryResponse> getEmployeeComparison(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
-        // This would call a new method in AnalyticsService, e.g., analyticsService.getEmployeeComparisonData(...)
-        // For now, returning a placeholder response.
         return ResponseEntity.ok(new AnalyticsQueryResponse());
     }
 
@@ -50,8 +48,7 @@ public class AnalyticsController {
             @RequestParam String reportType,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
-        // In a real implementation, this would generate a file (CSV, Excel) and return it.
-        // For now, it returns a simple confirmation message.
+
         return ResponseEntity.ok("Export functionality for report type '" + reportType + "' is not yet implemented.");
     }
 }

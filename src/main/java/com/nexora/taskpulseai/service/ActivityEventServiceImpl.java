@@ -27,7 +27,6 @@ public class ActivityEventServiceImpl implements ActivityEventService {
         if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
             performedBy = auth.getName();
         }
-
         ActivityEvent event = new ActivityEvent();
         event.setEntityType(entityType);
         event.setEntityId(entityId);
@@ -36,7 +35,6 @@ public class ActivityEventServiceImpl implements ActivityEventService {
         event.setNewValue(newValue);
         event.setPerformedBy(performedBy);
         event.setTimestamp(LocalDateTime.now());
-
         return activityEventRepository.save(event);
     }
 
