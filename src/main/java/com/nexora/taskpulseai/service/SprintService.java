@@ -11,7 +11,9 @@ import com.nexora.taskpulseai.model.User;
 import com.nexora.taskpulseai.model.UserRole;
 import com.nexora.taskpulseai.repository.ProjectRepository;
 import com.nexora.taskpulseai.repository.SprintRepository;
+import com.nexora.taskpulseai.repository.UserRepository;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,10 +27,23 @@ public class SprintService {
 
     private final SprintRepository sprintRepository;
     private final ProjectRepository projectRepository;
+    private final UserRepository userRepository;
 
-    public SprintService(SprintRepository sprintRepository, ProjectRepository projectRepository) {
+    public SprintService(SprintRepository sprintRepository, ProjectRepository projectRepository, UserRepository userRepository) {
         this.sprintRepository = sprintRepository;
         this.projectRepository = projectRepository;
+        this.userRepository = userRepository;
+    }
+
+    private User getCurrentUser() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getPrincipal())) {
+            return null;
+        }
+        if (auth.getPrincipal() instanceof User) {
+            return (User) auth.getPrincipal();
+        }
+        return userRepository.findByEmail(auth.getName()).orElse(null);
     }
 
     @Transactional
@@ -54,9 +69,9 @@ public class SprintService {
     }
 
     public List<SprintResponse> getAllSprints() {
-        User user = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        User user = getCurrentUser();
 
-        if (user.getRole() == UserRole.CLIENT_VIEWER) {
+        if (user != null && user.getRole() == UserRole.CLIENT_VIEWER) {
             if (user.getAssignedProject() != null) {
                 return sprintRepository.findByProject(user.getAssignedProject()).stream()
                         .map(SprintResponse::fromSprint)
@@ -71,11 +86,11 @@ public class SprintService {
     }
 
     public SprintResponse getSprintById(Long id) {
-        User user = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        User user = getCurrentUser();
         Sprint sprint = sprintRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Sprint not found with ID: " + id + "."));
 
-        if (user.getRole() == UserRole.CLIENT_VIEWER) {
+        if (user != null && user.getRole() == UserRole.CLIENT_VIEWER) {
             if (user.getAssignedProject() == null || !user.getAssignedProject().getId().equals(sprint.getProject().getId())) {
                 throw new AccessDeniedException("You do not have permission to view this sprint.");
             }

@@ -19,7 +19,7 @@ public class ActivityEventController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'PROJECT_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PROJECT_MANAGER', 'TEAM_LEAD', 'DEVELOPER', 'DATA_ANALYST')")
     public ResponseEntity<List<ActivityEvent>> getAllActivities() {
         return ResponseEntity.ok(activityEventService.getAllActivities());
     }

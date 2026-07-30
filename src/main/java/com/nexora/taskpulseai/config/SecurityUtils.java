@@ -82,7 +82,7 @@ public class SecurityUtils {
         if (currentUser == null) return false;
 
         UserRole role = currentUser.getRole();
-        if (role == UserRole.ADMIN || role == UserRole.PROJECT_MANAGER || role == UserRole.DATA_ANALYST || role == UserRole.CLIENT_VIEWER) {
+        if (role == UserRole.ADMIN || role == UserRole.PROJECT_MANAGER || role == UserRole.TEAM_LEAD || role == UserRole.DATA_ANALYST || role == UserRole.CLIENT_VIEWER) {
             return true;
         }
 
@@ -90,9 +90,6 @@ public class SecurityUtils {
         if (!projectOpt.isPresent()) return false;
         Project project = projectOpt.get();
 
-        if (role == UserRole.TEAM_LEAD) {
-            return project.getOwner() != null && project.getOwner().getId().equals(currentUser.getId());
-        }
         if (role == UserRole.DEVELOPER) {
             return taskRepository.findByProjectId(projectId).stream()
                     .anyMatch(task -> task.getAssignee() != null && task.getAssignee().getId().equals(currentUser.getId()));
@@ -105,21 +102,7 @@ public class SecurityUtils {
         if (currentUser == null) return false;
 
         UserRole role = currentUser.getRole();
-        if (role == UserRole.ADMIN || role == UserRole.PROJECT_MANAGER) {
-            return true;
-        }
-        if (role == UserRole.TEAM_LEAD) {
-            if (sprintId != null) {
-                Optional<Sprint> sprintOpt = sprintRepository.findById(sprintId);
-                if (sprintOpt.isPresent()) {
-                    Project project = sprintOpt.get().getProject();
-                    return project.getOwner() != null && project.getOwner().getId().equals(currentUser.getId());
-                }
-            }
-            if (projectId != null) {
-                Optional<Project> projectOpt = projectRepository.findById(projectId);
-                return projectOpt.isPresent() && projectOpt.get().getOwner() != null && projectOpt.get().getOwner().getId().equals(currentUser.getId());
-            }
+        if (role == UserRole.ADMIN || role == UserRole.PROJECT_MANAGER || role == UserRole.TEAM_LEAD) {
             return true;
         }
         return false;
@@ -130,17 +113,8 @@ public class SecurityUtils {
         if (currentUser == null) return false;
 
         UserRole role = currentUser.getRole();
-        if (role == UserRole.ADMIN || role == UserRole.PROJECT_MANAGER) {
+        if (role == UserRole.ADMIN || role == UserRole.PROJECT_MANAGER || role == UserRole.TEAM_LEAD) {
             return true;
-        }
-
-        Optional<Task> taskOpt = taskRepository.findById(taskId);
-        if (!taskOpt.isPresent()) return false;
-        Task task = taskOpt.get();
-
-        if (role == UserRole.TEAM_LEAD) {
-            Project project = task.getProject();
-            return project.getOwner() != null && project.getOwner().getId().equals(currentUser.getId());
         }
 
         return false;
@@ -151,18 +125,13 @@ public class SecurityUtils {
         if (currentUser == null) return false;
 
         UserRole role = currentUser.getRole();
-        if (role == UserRole.ADMIN || role == UserRole.PROJECT_MANAGER) {
+        if (role == UserRole.ADMIN || role == UserRole.PROJECT_MANAGER || role == UserRole.TEAM_LEAD) {
             return true;
         }
 
         Optional<Task> taskOpt = taskRepository.findById(taskId);
         if (!taskOpt.isPresent()) return false;
         Task task = taskOpt.get();
-
-        if (role == UserRole.TEAM_LEAD) {
-            Project project = task.getProject();
-            return project.getOwner() != null && project.getOwner().getId().equals(currentUser.getId());
-        }
 
         if (role == UserRole.DEVELOPER) {
             return task.getAssignee() != null && task.getAssignee().getId().equals(currentUser.getId());
@@ -176,18 +145,10 @@ public class SecurityUtils {
         if (currentUser == null) return false;
 
         UserRole role = currentUser.getRole();
-        if (role == UserRole.ADMIN || role == UserRole.PROJECT_MANAGER) {
+        if (role == UserRole.ADMIN || role == UserRole.PROJECT_MANAGER || role == UserRole.TEAM_LEAD) {
             return true;
         }
 
-        Optional<Blocker> blockerOpt = blockerRepository.findById(blockerId);
-        if (blockerOpt.isPresent()) {
-            Task task = blockerOpt.get().getTask();
-            if (role == UserRole.TEAM_LEAD) {
-                Project project = task.getProject();
-                return project.getOwner() != null && project.getOwner().getId().equals(currentUser.getId());
-            }
-        }
         return false;
     }
 
@@ -196,18 +157,13 @@ public class SecurityUtils {
         if (currentUser == null) return false;
 
         UserRole role = currentUser.getRole();
-        if (role == UserRole.ADMIN || role == UserRole.PROJECT_MANAGER || role == UserRole.DATA_ANALYST || role == UserRole.CLIENT_VIEWER) {
+        if (role == UserRole.ADMIN || role == UserRole.PROJECT_MANAGER || role == UserRole.TEAM_LEAD || role == UserRole.DATA_ANALYST || role == UserRole.CLIENT_VIEWER) {
             return true;
         }
 
         Optional<Task> taskOpt = taskRepository.findById(taskId);
         if (!taskOpt.isPresent()) return false;
         Task task = taskOpt.get();
-
-        if (role == UserRole.TEAM_LEAD) {
-            Project project = task.getProject();
-            return project.getOwner() != null && project.getOwner().getId().equals(currentUser.getId());
-        }
 
         if (role == UserRole.DEVELOPER) {
             return task.getAssignee() != null && task.getAssignee().getId().equals(currentUser.getId());

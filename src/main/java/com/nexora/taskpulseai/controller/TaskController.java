@@ -1,6 +1,8 @@
 package com.nexora.taskpulseai.controller;
 
 import com.nexora.taskpulseai.dto.TaskRequestDTO;
+import com.nexora.taskpulseai.config.SecurityUtils;
+import com.nexora.taskpulseai.model.User;
 import com.nexora.taskpulseai.model.Task;
 import com.nexora.taskpulseai.model.TaskStatus;
 import com.nexora.taskpulseai.service.TaskService;
@@ -8,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Collections;
 import java.util.List;
 
 @RestController
@@ -15,9 +18,11 @@ import java.util.List;
 public class TaskController {
 
     private final TaskService taskService;
+    private final SecurityUtils securityUtils;
 
-    public TaskController(TaskService taskService) {
+    public TaskController(TaskService taskService, SecurityUtils securityUtils) {
         this.taskService = taskService;
+        this.securityUtils = securityUtils;
     }
 
     @PostMapping
@@ -54,6 +59,16 @@ public class TaskController {
     @PreAuthorize("hasAnyRole('ADMIN', 'PROJECT_MANAGER', 'TEAM_LEAD', 'DEVELOPER', 'DATA_ANALYST', 'CLIENT_VIEWER')")
     public ResponseEntity<List<Task>> getTasksBySprint(@PathVariable Long sprintId) {
         return ResponseEntity.ok(taskService.getTasksBySprint(sprintId));
+    }
+
+    @GetMapping("/my-tasks")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<List<Task>> getMyTasks() {
+        User currentUser = securityUtils.getCurrentUser();
+        if (currentUser == null) {
+            return ResponseEntity.ok(Collections.emptyList());
+        }
+        return ResponseEntity.ok(taskService.getTasksByAssignee(currentUser.getId()));
     }
 
     @GetMapping("/assignee/{assigneeId}")
