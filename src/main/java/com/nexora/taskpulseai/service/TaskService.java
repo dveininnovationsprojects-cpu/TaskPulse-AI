@@ -30,6 +30,15 @@ public class TaskService {
         this.activityEventService = activityEventService;
     }
 
+    private void validateAssigneeRole(User assignee) {
+        if (assignee != null && assignee.getRole() != null) {
+            UserRole role = assignee.getRole();
+            if (role == UserRole.ADMIN || role == UserRole.PROJECT_MANAGER || role == UserRole.CLIENT_VIEWER) {
+                throw new IllegalArgumentException("Tasks cannot be assigned to user with role '" + role + "'. Tasks can only be assigned to developers or team members.");
+            }
+        }
+    }
+
     public Task createTask(TaskRequestDTO dto) {
         Project project = projectRepository.findById(dto.getProjectId())
                 .orElseThrow(() -> new IllegalArgumentException("Project not found with id: " + dto.getProjectId()));
@@ -44,6 +53,7 @@ public class TaskService {
         if (dto.getAssigneeId() != null) {
             assignee = userRepository.findById(dto.getAssigneeId())
                     .orElseThrow(() -> new IllegalArgumentException("Assignee user not found with id: " + dto.getAssigneeId()));
+            validateAssigneeRole(assignee);
         }
 
         Task task = new Task();
@@ -88,6 +98,7 @@ public class TaskService {
         if (dto.getAssigneeId() != null) {
             User assignee = userRepository.findById(dto.getAssigneeId())
                     .orElseThrow(() -> new IllegalArgumentException("Assignee user not found with id: " + dto.getAssigneeId()));
+            validateAssigneeRole(assignee);
             task.setAssignee(assignee);
         } else if (dto.getAssigneeId() == null && dto.getProjectId() != null) {
             task.setAssignee(null);
@@ -147,6 +158,7 @@ public class TaskService {
         if (assigneeId != null) {
             User assignee = userRepository.findById(assigneeId)
                     .orElseThrow(() -> new IllegalArgumentException("Assignee user not found with id: " + assigneeId));
+            validateAssigneeRole(assignee);
             task.setAssignee(assignee);
         } else {
             task.setAssignee(null);

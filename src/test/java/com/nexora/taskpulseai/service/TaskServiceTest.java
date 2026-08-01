@@ -63,6 +63,7 @@ class TaskServiceTest {
 
         User assignee = new User();
         assignee.setId(3L);
+        assignee.setRole(UserRole.DEVELOPER);
 
         Task task = new Task();
         task.setId(10L);
@@ -113,6 +114,7 @@ class TaskServiceTest {
 
         User user = new User();
         user.setId(5L);
+        user.setRole(UserRole.DEVELOPER);
 
         when(taskRepository.findById(1L)).thenReturn(Optional.of(task));
         when(userRepository.findById(5L)).thenReturn(Optional.of(user));
@@ -125,5 +127,29 @@ class TaskServiceTest {
         verify(taskRepository, times(1)).findById(1L);
         verify(userRepository, times(1)).findById(5L);
         verify(taskRepository, times(1)).save(task);
+    }
+
+    @Test
+    void assignTask_ThrowsException_WhenAssigneeIsAdminOrManager() {
+        Task task = new Task();
+        task.setId(1L);
+
+        User adminUser = new User();
+        adminUser.setId(2L);
+        adminUser.setRole(UserRole.ADMIN);
+
+        User managerUser = new User();
+        managerUser.setId(3L);
+        managerUser.setRole(UserRole.PROJECT_MANAGER);
+
+        when(taskRepository.findById(1L)).thenReturn(Optional.of(task));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(adminUser));
+        when(userRepository.findById(3L)).thenReturn(Optional.of(managerUser));
+
+        IllegalArgumentException exAdmin = assertThrows(IllegalArgumentException.class, () -> taskService.assignTask(1L, 2L));
+        assertTrue(exAdmin.getMessage().contains("Tasks cannot be assigned to user with role 'ADMIN'"));
+
+        IllegalArgumentException exManager = assertThrows(IllegalArgumentException.class, () -> taskService.assignTask(1L, 3L));
+        assertTrue(exManager.getMessage().contains("Tasks cannot be assigned to user with role 'PROJECT_MANAGER'"));
     }
 }

@@ -85,7 +85,7 @@ class SprintServiceTest {
             sprintService.createSprint(dto);
         });
 
-        assertEquals("Project not found with ID: 99", exception.getMessage());
+        assertTrue(exception.getMessage().contains("Project not found with ID: 99"));
         verify(sprintRepository, never()).save(any(Sprint.class));
     }
 

@@ -12,6 +12,7 @@ import com.nexora.taskpulseai.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,10 +34,21 @@ public class ProjectService {
         this.userRepository = userRepository;
     }
 
-    public List<Project> getAllProjects() {
-        User user = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+    private User getCurrentUser() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getPrincipal())) {
+            return null;
+        }
+        if (auth.getPrincipal() instanceof User) {
+            return (User) auth.getPrincipal();
+        }
+        return userRepository.findByEmail(auth.getName()).orElse(null);
+    }
 
-        if (user.getRole() == UserRole.CLIENT_VIEWER) {
+    public List<Project> getAllProjects() {
+        User user = getCurrentUser();
+
+        if (user != null && user.getRole() == UserRole.CLIENT_VIEWER) {
             if (user.getAssignedProject() != null) {
                 return Collections.singletonList(user.getAssignedProject());
             } else {
@@ -53,11 +65,11 @@ public class ProjectService {
     }
 
     public Project getProjectById(Long id) {
-        User user = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        User user = getCurrentUser();
         Project project = projectRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Project not found with ID: " + id + "."));
 
-        if (user.getRole() == UserRole.CLIENT_VIEWER) {
+        if (user != null && user.getRole() == UserRole.CLIENT_VIEWER) {
             if (user.getAssignedProject() == null || !user.getAssignedProject().getId().equals(project.getId())) {
                 throw new AccessDeniedException("You do not have permission to view this project.");
             }

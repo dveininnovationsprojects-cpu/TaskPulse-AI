@@ -31,19 +31,30 @@ public class WorkLogService {
         Task task = taskRepository.findById(dto.getTaskId())
                 .orElseThrow(() -> new IllegalArgumentException("Task not found with id: " + dto.getTaskId()));
 
-        User user = userRepository.findById(dto.getUserId())
-                .orElseThrow(() -> new IllegalArgumentException("User not found with id: " + dto.getUserId()));
-
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        User currentUser = null;
         if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
-            User currentUser = userRepository.findByEmail(auth.getName()).orElse(null);
-            if (currentUser != null && currentUser.getRole() == UserRole.DEVELOPER) {
-                if (!currentUser.getId().equals(dto.getUserId())) {
-                    throw new org.springframework.security.access.AccessDeniedException("You can only log work for yourself.");
-                }
-                if (task.getAssignee() == null || !task.getAssignee().getId().equals(currentUser.getId())) {
-                    throw new org.springframework.security.access.AccessDeniedException("You can only log work for your assigned tasks.");
-                }
+            currentUser = userRepository.findByEmail(auth.getName()).orElse(null);
+        }
+
+        Long userId = dto.getUserId();
+        if (userId == null && currentUser != null) {
+            userId = currentUser.getId();
+        }
+        if (userId == null) {
+            throw new IllegalArgumentException("User ID is required for work log.");
+        }
+        final Long targetUserId = userId;
+
+        User user = userRepository.findById(targetUserId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found with id: " + targetUserId));
+
+        if (currentUser != null && currentUser.getRole() == UserRole.DEVELOPER) {
+            if (!currentUser.getId().equals(targetUserId)) {
+                throw new org.springframework.security.access.AccessDeniedException("You can only log work for yourself.");
+            }
+            if (task.getAssignee() == null || !task.getAssignee().getId().equals(currentUser.getId())) {
+                throw new org.springframework.security.access.AccessDeniedException("You can only log work for your assigned tasks.");
             }
         }
 

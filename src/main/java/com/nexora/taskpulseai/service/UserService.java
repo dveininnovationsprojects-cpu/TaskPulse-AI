@@ -38,6 +38,15 @@ public class  UserService {
     }
 
     @Transactional(readOnly = true)
+    public List<UserResponse> getAssignableUsers() {
+        List<UserRole> unassignableRoles = List.of(UserRole.ADMIN, UserRole.PROJECT_MANAGER, UserRole.CLIENT_VIEWER);
+        return userRepository.findAll().stream()
+                .filter(u -> u.getRole() == null || !unassignableRoles.contains(u.getRole()))
+                .map(UserResponse::fromUser)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
     public UserResponse getUserById(Long id) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + id + "."));
