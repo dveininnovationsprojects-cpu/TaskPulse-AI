@@ -1,0 +1,28 @@
+{
+  "module": "delay",
+  "chosen_algorithm": "xgboost",
+  "features": [
+    "estimated_hours",
+    "hours_logged",
+    "days_remaining",
+    "total_days",
+    "blocker_count",
+    "employee_past_delay_rate",
+    "progress_ratio",
+    "time_pressure",
+    "blocker_factor"
+  ],
+  "target": "delay_risk_score",
+  "metrics": {
+    "xgboost": {
+      "mae": 0.04947,
+      "r2": 0.86235
+    },
+    "random_forest": {
+      "mae": 0.051,
+      "r2": 0.85526
+    }
+  },
+  "n_train": 4800,
+  "n_test": 1200
+}

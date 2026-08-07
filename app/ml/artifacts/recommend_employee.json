@@ -1,0 +1,22 @@
+{
+  "module": "recommend_employee",
+  "chosen_algorithm": "xgboost",
+  "features": [
+    "skill_match_score",
+    "availability_score",
+    "performance_score"
+  ],
+  "target": "recommendation_score",
+  "metrics": {
+    "xgboost": {
+      "mae": 0.04339,
+      "r2": 0.89497
+    },
+    "random_forest": {
+      "mae": 0.04361,
+      "r2": 0.89374
+    }
+  },
+  "n_train": 4000,
+  "n_test": 1000
+}

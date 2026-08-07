@@ -1,0 +1,25 @@
+{
+  "module": "sprint_risk",
+  "chosen_algorithm": "xgboost",
+  "features": [
+    "avg_task_delay_risk",
+    "blocker_density",
+    "planned_story_points",
+    "completed_story_points",
+    "velocity_gap",
+    "blocker_density_capped"
+  ],
+  "target": "sprint_risk_score",
+  "metrics": {
+    "xgboost": {
+      "mae": 0.0424,
+      "r2": 0.86933
+    },
+    "random_forest": {
+      "mae": 0.04379,
+      "r2": 0.86191
+    }
+  },
+  "n_train": 4000,
+  "n_test": 1000
+}

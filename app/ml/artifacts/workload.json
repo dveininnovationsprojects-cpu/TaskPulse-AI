@@ -1,0 +1,22 @@
+{
+  "module": "workload",
+  "chosen_algorithm": "xgboost",
+  "features": [
+    "active_task_hours",
+    "priority_weight",
+    "available_capacity_hours"
+  ],
+  "target": "workload_score",
+  "metrics": {
+    "xgboost": {
+      "mae": 0.04068,
+      "r2": 0.98546
+    },
+    "random_forest": {
+      "mae": 0.04932,
+      "r2": 0.97759
+    }
+  },
+  "n_train": 3200,
+  "n_test": 800
+}
