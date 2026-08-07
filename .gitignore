@@ -1,3 +1,4 @@
+# Python
 .venv/
 venv/
 ENV/
@@ -9,5 +10,26 @@ __pycache__/
 *.log
 server.err.log
 server.out.log
-.vscode/
+
+# Java / Maven
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IDEs ###
 .idea/
+.vscode/
+*.iws
+*.iml
+*.ipr
